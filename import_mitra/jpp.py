@@ -20,6 +20,18 @@ MAX_UPLOAD = 25 * 1024 * 1024
 MAX_ROWS = 50_000
 
 
+def _resolve_column(headers, target, aliases):
+    """Return the 0-based source column index matching target or any configured alias."""
+    candidates = aliases.get(target, target)
+    if isinstance(candidates, str):
+        candidates = [candidates]
+    for name in candidates:
+        key = norm(name)
+        if key in headers:
+            return headers.index(key)
+    return None
+
+
 def read_upload(path, profile):
     """Read saved Excel values only; never execute uploaded formulas or macros."""
     if Path(path).stat().st_size > MAX_UPLOAD:
@@ -45,8 +57,7 @@ def read_upload(path, profile):
         if not {norm(h) for h in ("Site ID/NE", "NIM Order", "Src Data", "Plan Transport")} <= set(names):
             raise ValueError("Header ALL DATA tidak sesuai format JPP.")
         aliases = profile["aliases"]
-        mapping = [headers.index(norm(aliases.get(h, h))) if norm(aliases.get(h, h)) in headers else None
-                   for h in profile["headers"]]
+        mapping = [_resolve_column(headers, h, aliases) for h in profile["headers"]]
         missing = [h for h, index in zip(profile["headers"], mapping)
                    if index is None and h not in profile["formula_columns"]]
         rows = []

@@ -40,11 +40,20 @@ def excel_fixture(path, rows, title="ALL DATA"):
     return path
 
 
+def _col_index(letters):
+    index = 0
+    for ch in letters:
+        index = index * 26 + ord(ch) - 64
+    return index - 1
+
+
 class JPPMemoryAPI:
     def __init__(self, profile, old_height=5):
         self.profile = profile
         width = len(profile["headers"])
-        self.live = [profile["headers"][:], ["OLD"] * (width-1) + ['=J2&"-"&L2']]
+        formulas = {"Jumlah Concat": "=J2&V2", "Concat NIM": "=J2&V2", "NE-FE": '=J2&"-"&L2'}
+        row2 = [formulas.get(h, "OLD") for h in profile["headers"]]
+        self.live = [profile["headers"][:], row2]
         self.live += [["STALE"] * width for _ in range(old_height-2)]
         self.properties = {"sheetId": profile["sheet_id"], "title": profile["title"],
                            "gridProperties": {"rowCount": old_height, "columnCount": width}}
@@ -55,14 +64,12 @@ class JPPMemoryAPI:
         return {"sheets": [{"properties": copy.deepcopy(self.properties), "basicFilter": self.filter}]}
 
     def cells(self, _target, a1):
-        if "!BE" in a1:
-            row = int(re.search(r"!BE(\d+)", a1).group(1))-1
-            return [{"values": [{"userEnteredValue": {"formulaValue": self.live[row][-1]}}]}]
-        first, last = map(int, re.search(r"!A(\d+):[A-Z]+(\d+)", a1).groups())
+        c1, first, c2, last = re.search(r"!([A-Z]+)(\d+):([A-Z]+)(\d+)", a1).groups()
+        start_c, end_c = _col_index(c1), _col_index(c2) + 1
         result = []
-        for row in self.live[first-1:last]:
+        for row in self.live[int(first) - 1:int(last)]:
             cells = []
-            for v in row:
+            for v in row[start_c:end_c]:
                 key = "formulaValue" if isinstance(v, str) and v.startswith("=") else "stringValue"
                 cells.append({"userEnteredValue": {key: v}})
             result.append({"values": cells})
@@ -122,6 +129,7 @@ def test_aliases_blanks_zero_cached_values_and_duplicate_sites(setup):
     assert len(rows) == 2  # Duplicate site/order records must not be silently deduplicated.
     assert rows[0][at["Site ID/NE"]] == "001"
     assert rows[0][at["NIM Order"]] == "0007"
+    assert rows[0][at["NO"]] == 1
     assert rows[0][at["Plan Transport"]] == "FO"  # cached Excel result, not executable formula
     assert rows[0][at["Jumlah Concat"]] == 0
     assert rows[0][at["Budget FO"]] == 0
@@ -136,6 +144,9 @@ def test_publish_only_values_below_header_preserves_formula_and_backup(setup):
     result = importer.run()
     assert result["total"] == 2
     assert api.live[0] == old[0]
+    assert api.live[1][2] == "=J2&V2"
+    assert api.live[2][2] == "=J3&V3"
+    assert api.live[2][6] == "=J3&V3"
     assert api.live[1][5] == ""  # Old TREG is cleared, as requested.
     assert api.live[-1][-1] == '=J3&"-"&L3'
     assert len(api.live) == 3  # All stale rows cleared.
@@ -198,3 +209,14 @@ def test_empty_source_is_rejected(setup):
     with pytest.raises(ValueError, match="kosong"):
         importer.run()
     assert not api.batches
+
+
+def test_no_header_variant_maps_to_no_column(tmp_path):
+    profile = json.loads((ROOT / "config/jpp2026.json").read_text())
+    path = excel_fixture(tmp_path / "upload.xlsx", [
+        ["Site ID/NE", "NIM Order", "Src Data", "Plan Transport", "No"],
+        ["001", "0007", "new", "FO", 42],
+    ])
+    rows, missing = read_upload(path, profile)
+    assert rows[0][0] == 42
+    assert "NO" not in missing
