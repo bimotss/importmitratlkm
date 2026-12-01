@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -176,6 +177,7 @@ class AgingTracker:
         existing_change_date: Any = None,
         order_date: Any = None,
         authoritative_change: bool = False,
+        normalize_flagging: Callable[[Any], Any] | None = None,
     ) -> tuple[int | None, int | None, str]:
         """
         Track flagging change and calculate aging.
@@ -216,7 +218,8 @@ class AgingTracker:
                 "serial": to_excel_serial(change_date),
             }
         elif entry is not None:
-            prev_flag = norm(entry.get("flagging", ""))
+            raw_prev_flag = entry.get("flagging", "")
+            prev_flag = norm(normalize_flagging(raw_prev_flag) if normalize_flagging else raw_prev_flag)
             prev_date_str = entry.get("changed_at")
             prev_date = parse_date_value(prev_date_str) or self.today
 
@@ -233,6 +236,8 @@ class AgingTracker:
                 # Flagging unchanged: calculate days difference
                 change_date = prev_date
                 aging_days = max(0, (self.today - change_date).days)
+                if norm(raw_prev_flag) != norm_flag:
+                    entry["flagging"] = flag_str
         else:
             # Cold start (first time seeing this record)
             parsed_change = parse_date_value(existing_change_date)

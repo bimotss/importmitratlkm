@@ -23,13 +23,54 @@ def test_ta_substatus_reaches_rekap_cod_and_flagging(rekap):
         rows = [['TA'] + r for r in rows]
     data = parse_source([headers] + rows, source, config['aliases'])
     assert project(data, ['STATUS VERIFIKASI COD', 'FLAGGING FO/RADIO'], config['aliases']) == [
-        ['08.RFS', '08.RFS'], ['', '']]
+        ['10. L0 - Ready', '10. L0 - Ready'], ['', '']]
     profile = json.loads((ROOT / 'config/cod2026.json').read_text())
     records, _ = project_records([data], profile['groups']['fo'], config['aliases'], 'FO')
     idx = profile['groups']['fo']['managed_columns'].index(22)
-    assert [r['values'][idx] for r in records] == ['08.RFS', '']
+    assert [r['values'][idx] for r in records] == ['10. L0 - Ready', '']
+    # Raw partner rows retain the source SUBSTATUS value.
+    assert data.rows[0][headers.index('SUBSTATUS')] == '08.RFS'
     # The generic STATUS column must not be confused with verification status.
     assert project(data, ['STATUS'], config['aliases'])[0] == ['09. Finish Install']
+
+
+@pytest.mark.parametrize('raw_substatus,expected', [
+    ('00.DROP SMILE', '00. DROP'),
+    ('00.DROP NDE', '00. DROP'),
+    ('00.PLAN DROP', '00. PLAN DROP'),
+    ('01.HOLD', '00. HOLD'),
+    ('02.OGP SURVEY', '03. L0 - Survey'),
+    ('03.NEED APP DESAIN', '04. L0 - DRM - NY Approve'),
+    ('04.PERIZINAN', '05. L0 - Perizinan'),
+    ('05.MATDEL', '07. L0 - Material Delivery'),
+    ('07.INSTALASI', '08. L0 - Progress Instalasi'),
+    ('08.RFS', '10. L0 - Ready'),
+    ('09.CT', '10. L0 - Ready CT'),
+    ('10.UT', '10. L0 - Ready UT'),
+    ('11.BAST', '14. Done BAST'),
+    ('10. L0 - Ready', '10. L0 - Ready'),
+    ('STATUS BARU', 'STATUS BARU'),
+    ('#N/A', '#N/A'),
+    ('', ''),
+])
+def test_ta_status_map_covers_all_ta_labels_and_keeps_errors_and_new_labels(raw_substatus, expected):
+    config = load_config(ROOT / 'config/mitra.json')
+    source = copy.deepcopy(next(s for s in config['sources'] if s['title'] == 'ta'))
+    source['start'] = 2
+    data = parse_source([['SITE ID', 'SP', 'SUBSTATUS'], ['S1', 'SP1', raw_substatus]], source, config['aliases'])
+    assert project(data, ['STATUS VERIFIKASI COD', 'FLAGGING FO/RADIO'], config['aliases']) == [[expected, expected]]
+    profile = json.loads((ROOT / 'config/cod2026.json').read_text())
+    records, _ = project_records([data], profile['groups']['fo'], config['aliases'], 'FO')
+    idx = profile['groups']['fo']['managed_columns'].index(22)
+    assert records[0]['values'][idx] == expected
+
+
+def test_ta_status_map_is_scoped_to_ta_only():
+    config = load_config(ROOT / 'config/mitra.json')
+    bto = copy.deepcopy(next(s for s in config['sources'] if s['title'] == 'bto'))
+    bto['start'] = 2
+    data = parse_source([['SITE ID', 'SP', 'STATUS VERIFIKASI COD'], ['S1', 'SP1', '08.RFS']], bto, config['aliases'])
+    assert project(data, ['STATUS VERIFIKASI COD'], config['aliases']) == [['08.RFS']]
 
 
 def test_ta_header_drift_fails_before_writing_and_alias_is_scoped():

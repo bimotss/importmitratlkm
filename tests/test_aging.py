@@ -248,6 +248,40 @@ def test_radio_cod_clears_ineligible_and_error_aging():
         ["", "", ""], ["", "", ""], [46336, 3, "≤ 30 Days"]]
 
 
+def test_ta_status_standardization_preserves_existing_aging_history(tmp_path):
+    import copy
+
+    config = load_config(ROOT / "config/mitra.json")
+    source = copy.deepcopy(next(s for s in config["sources"] if s["title"] == "ta"))
+    source["start"] = 2
+    state_path = tmp_path / "aging.json"
+    state_path.write_text(json.dumps({
+        "fo": {
+            "SITE1|SP7|TA": {
+                "flagging": "08.RFS",
+                "changed_at": "2026-10-01",
+                "serial": to_excel_serial(date(2026, 10, 1)),
+            }
+        },
+        "radio": {},
+    }))
+    tracker = AgingTracker(state_path, today=date(2026, 11, 13))
+    data = parse_source(
+        [["SITE ID", "SP", "TAHUN PROJECT", "TGL ORDER DITERIMA", "SUBSTATUS", "Real Start Progress"],
+         ["SITE-1", "SP#7", "2026", "01/02/2026", "08.RFS", "#N/A"]],
+        source,
+        config["aliases"],
+    )
+    projected = project(data, ["STATUS VERIFIKASI COD", "Aging Progress"], config["aliases"], aging_tracker=tracker)
+    assert projected == [["10. L0 - Ready", 43]]
+    assert tracker.state["fo"]["SITE1|SP7|TA"]["flagging"] == "10. L0 - Ready"
+
+    # Real status transition after migration still resets aging to 0.
+    data.rows[0][4] = "09.CT"
+    projected_next = project(data, ["STATUS VERIFIKASI COD", "Aging Progress"], config["aliases"], aging_tracker=tracker)
+    assert projected_next == [["10. L0 - Ready CT", 0]]
+
+
 def test_corrupt_state_and_failed_save_fail_job(tmp_path):
     import pytest
 

@@ -121,17 +121,36 @@ def aging_record_keys(data, positions):
     return result
 
 
+def cod_status_normalizer(source_config):
+    """Return a normalizer for partner-specific STATUS VERIFIKASI COD labels."""
+    status_map = (source_config or {}).get("status_verifikasi_cod_map")
+    if not status_map:
+        return lambda value: value
+    norm_map = {norm(k): v for k, v in status_map.items()}
+
+    def _normalize(value):
+        if not isinstance(value, str) or not value or source_error_token(value):
+            return value
+        return norm_map.get(norm(value), value)
+
+    return _normalize
+
+
 def project(data, headers, aliases, aging_tracker=None):
     from .aging import is_order_2026
 
     positions = {norm(k): i for i, k in enumerate(data.keys)}
     group = data.config["group"].upper()
+    normalize_status = cod_status_normalizer(data.config)
+    has_status_map = bool(data.config.get("status_verifikasi_cod_map"))
+    cod_status_idx = positions.get("STATUSVERIFIKASICOD")
     result = []
     aging_keys = aging_record_keys(data, positions) if aging_tracker is not None else [None] * len(data.rows)
     for row, key in zip(data.rows, aging_keys):
         aging_days = None
         change_serial = None
         grouping = ""
+        cod_status = normalize_status(row[cod_status_idx]) if cod_status_idx is not None else ""
 
         if aging_tracker is not None:
             if group == "RADIO":
@@ -150,7 +169,7 @@ def project(data, headers, aliases, aging_tracker=None):
                 )
             else:
                 sp = row[positions["SP"]] if "SP" in positions else (row[positions["WOSP"]] if "WOSP" in positions else "")
-                flagging = row[positions["STATUSVERIFIKASICOD"]] if "STATUSVERIFIKASICOD" in positions else ""
+                flagging = cod_status
                 tahun_raw = row[positions["TAHUNPROJECT"]] if "TAHUNPROJECT" in positions else ""
                 tgl_raw = row[positions["TGLORDERDITERIMA"]] if "TGLORDERDITERIMA" in positions else ""
                 is_2026 = is_order_2026(tahun_project=tahun_raw, order_date_val=tgl_raw, sp_val=sp)
@@ -174,7 +193,8 @@ def project(data, headers, aliases, aging_tracker=None):
 
                 aging_days, change_serial, grouping = aging_tracker.track_record(
                     "fo", key, flagging, is_2026=is_2026, existing_change_date=existing_change, order_date=tgl_raw,
-                    authoritative_change="REALSTARTPROGRESS" in positions
+                    authoritative_change="REALSTARTPROGRESS" in positions,
+                    normalize_flagging=normalize_status if has_status_map else None,
                 )
 
         out = []
@@ -185,9 +205,14 @@ def project(data, headers, aliases, aging_tracker=None):
             elif key == "FORADIO":
                 value = data.config["group"]
             elif key == "FLAGGINGFORADIO":
-                source_key = "STATUSVERIFIKASICOD" if data.config["group"] == "FO" else "FLAGGINGPROGRESS"
-                i = positions.get(source_key)
-                value = combined_flagging(row[i] if i is not None else "", data.config["group"])
+                if data.config["group"] == "FO":
+                    raw_flag = cod_status
+                else:
+                    i = positions.get("FLAGGINGPROGRESS")
+                    raw_flag = row[i] if i is not None else ""
+                value = combined_flagging(raw_flag, data.config["group"])
+            elif key == "STATUSVERIFIKASICOD":
+                value = cod_status
             elif key == "AGINGPROGRESS" and aging_tracker is not None:
                 value = aging_days if aging_days is not None else ""
             elif key == "GROUPINGAGINGPROGRESS" and aging_tracker is not None:

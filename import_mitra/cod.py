@@ -16,6 +16,7 @@ from .mapping import (
     COMBINED_FLAGGING_MAP,
     MILESTONE_HEADERS,
     canonical,
+    cod_status_normalizer,
     col,
     norm,
     parse_source,
@@ -113,6 +114,7 @@ def project_records(datasets, spec, aliases, group, aging_tracker=None):
     for data in datasets:
         if data.config["group"] != group:
             continue
+        normalize_status = cod_status_normalizer(data.config)
         aging_rows = project(data, ["Tanggal Ganti Flagging", "Aging Progress", "Grouping Aging Progress"],
                              aliases, aging_tracker=aging_tracker) if aging_tracker is not None else [None] * len(data.rows)
         for row, aging in zip(data.rows, aging_rows):
@@ -120,6 +122,8 @@ def project_records(datasets, spec, aliases, group, aging_tracker=None):
             fields["MITRA"] = data.name
             if group == "RADIO" and fields.get("TGLORDERDITERIMA") in (None, "") and "TANGGALINHAND" in fields:
                 fields["TGLORDERDITERIMA"] = fields["TANGGALINHAND"]
+            if "STATUSVERIFIKASICOD" in fields:
+                fields["STATUSVERIFIKASICOD"] = normalize_status(fields["STATUSVERIFIKASICOD"])
             available.update(fields)
             def value(header, fields=fields):
                 return fields.get(norm(canonical(header, group, aliases)), "")
