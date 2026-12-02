@@ -73,15 +73,18 @@ class GoogleSheets:
             "fields": "spreadsheetId,sheets(properties(sheetId,title,gridProperties),basicFilter)"
         })
 
-    def read(self, spreadsheet_id, a1):
+    def read(self, spreadsheet_id, a1, *, value_render_option="UNFORMATTED_VALUE",
+             date_time_render_option="SERIAL_NUMBER"):
         return self.request("GET", spreadsheet_id, "/values/" + quote(a1, safe=""), params={
-            "valueRenderOption": "UNFORMATTED_VALUE", "dateTimeRenderOption": "SERIAL_NUMBER"
+            "valueRenderOption": value_render_option, "dateTimeRenderOption": date_time_render_option
         }).get("values", [])
 
-    def read_many(self, spreadsheet_id, ranges):
-        return self.request("GET", spreadsheet_id, "/values:batchGet", params={
-            "ranges": ranges, "valueRenderOption": "UNFORMATTED_VALUE"
-        }).get("valueRanges", [])
+    def read_many(self, spreadsheet_id, ranges, *, value_render_option="UNFORMATTED_VALUE",
+                  date_time_render_option=None):
+        params = {"ranges": ranges, "valueRenderOption": value_render_option}
+        if date_time_render_option:
+            params["dateTimeRenderOption"] = date_time_render_option
+        return self.request("GET", spreadsheet_id, "/values:batchGet", params=params).get("valueRanges", [])
 
     def cells(self, spreadsheet_id, a1, *, effective=False):
         fields = "userEnteredValue,effectiveValue" if effective else "userEnteredValue"
@@ -91,10 +94,14 @@ class GoogleSheets:
         })
         return result["sheets"][0].get("data", [{}])[0].get("rowData", [])
 
-    def write(self, spreadsheet_id, a1, values):
+    def write(self, spreadsheet_id, a1, values, *, value_input_option="RAW"):
         # RAW preserves strings beginning with '=' as text, including source notes.
         return self.request("PUT", spreadsheet_id, "/values/" + quote(a1, safe=""),
-                            params={"valueInputOption": "RAW"}, body={"values": values})
+                            params={"valueInputOption": value_input_option}, body={"values": values})
+
+    def write_many(self, spreadsheet_id, data, *, value_input_option="RAW"):
+        return self.request("POST", spreadsheet_id, "/values:batchUpdate",
+                            body={"valueInputOption": value_input_option, "data": data}, idempotent=False)
 
     def batch(self, spreadsheet_id, requests_, *, idempotent=True):
         return self.request("POST", spreadsheet_id, ":batchUpdate", body={"requests": requests_},

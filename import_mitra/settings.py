@@ -27,6 +27,7 @@ class Settings:
     history_retention_days: int = 90
     jpp_profile: Path = Path("config/jpp2026.json")
     jpp_upload_dir: Path = Path("runtime/jpp-upload")
+    cod_tools_dir: Path = Path("runtime/cod-tools")
 
     @classmethod
     def load(cls):
@@ -57,6 +58,7 @@ class Settings:
             history_retention_days=int(os.getenv("MITRA_HISTORY_RETENTION_DAYS", "90")),
             jpp_profile=Path(os.getenv("MITRA_JPP_PROFILE", "config/jpp2026.json")).resolve(),
             jpp_upload_dir=Path(os.getenv("JPP_UPLOAD_DIR", "runtime/jpp-upload")).resolve(),
+            cod_tools_dir=Path(os.getenv("COD_TOOLS_DIR", "runtime/cod-tools")).resolve(),
         )
         if s.interval_seconds < 60:
             raise ValueError("MITRA_INTERVAL_SECONDS minimal 60 detik.")

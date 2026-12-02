@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch queue for Update Data New Infra and Reset Add OA Daily requests
+
+[Path]
+DirectoryNotEmpty=/opt/botCOD/data/cod-tools/queue
+Unit=cod-tools.service
+
+[Install]
+WantedBy=multi-user.target

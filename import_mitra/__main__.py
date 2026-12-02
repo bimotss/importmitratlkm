@@ -25,6 +25,12 @@ def main():
     jpp.add_argument("--file", type=Path, required=True)
     jpp.add_argument("--dry-run", action="store_true", help="Periksa Excel dan header JPP tanpa menulis")
     sub.add_parser("process-jpp-upload", help="Proses satu file dari antrean upload web yang dikonfigurasi")
+    ni = sub.add_parser("update-new-infra", help="Perbarui Loker New Infra 2026 dari link/ID Google Sheets")
+    ni.add_argument("--url", required=True, help="Link Google Sheets atau Spreadsheet ID export Looker")
+    ni.add_argument("--dry-run", action="store_true", help="Periksa sumber dan pemetaan kolom tanpa menulis")
+    oa = sub.add_parser("reset-add-oa", help="Reset nilai baseline Add OA Daily pada Daily ganti teroosss")
+    oa.add_argument("--dry-run", action="store_true", help="Tampilkan nilai Add OA yang akan disalin tanpa menulis")
+    sub.add_parser("process-cod-tools", help="Proses antrean Update New Infra dan Reset Add OA Daily")
     sub.add_parser("check", help="Periksa akses tujuan + semua sumber tanpa menulis")
     val_cmd = sub.add_parser("validate", help="Validasi kualitas data mitra (dropdown & kolom wajib) tanpa menulis ke Google Sheets")
     val_cmd.add_argument("--report", type=Path, default=None, help="Lokasi output file laporan JSON")
@@ -54,6 +60,20 @@ def main():
         elif args.command == "process-jpp-upload":
             from .jpp_queue import process_upload
             process_upload(settings)
+        elif args.command == "update-new-infra":
+            from .new_infra import NewInfraUpdater
+            runner = JobRunner(settings, lambda: NewInfraUpdater(settings, args.url))
+            result = runner.run(dry_run=args.dry_run, trigger="cli", job_type="update_new_infra")
+            print(json.dumps(result, indent=2))
+        elif args.command == "reset-add-oa":
+            from .new_infra import AddOAReset
+            runner = JobRunner(settings, lambda: AddOAReset(settings))
+            result = runner.run(dry_run=args.dry_run, trigger="cli", job_type="reset_add_oa")
+            print(json.dumps(result, indent=2))
+        elif args.command == "process-cod-tools":
+            from .cod_tools_queue import process_cod_tools
+            count = process_cod_tools(settings)
+            print(json.dumps({"processed": count}, indent=2))
         elif args.command == "update-jpp":
             from .jpp import JPPImport
             runner = JobRunner(settings, lambda: JPPImport(settings, args.file))
