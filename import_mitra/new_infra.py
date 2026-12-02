@@ -279,6 +279,8 @@ class NewInfraUpdater:
                 "missing_columns": missing_cols,
             }
 
+        if progress_callback:
+            progress_callback(phase="ni_backup", message="Menyimpan backup Loker New Infra 2026")
         backup_file = _write_backup(
             self.settings.state_dir,
             "new-infra",
@@ -307,6 +309,8 @@ class NewInfraUpdater:
         if resize_reqs:
             self.api.batch(self.target_id, resize_reqs, idempotent=False)
 
+        if progress_callback:
+            progress_callback(phase="ni_writing", message=f"Menulis {len(mapped_rows):,} baris ke Loker New Infra 2026")
         for start in range(0, len(mapped_rows), WRITE_CHUNK_ROWS):
             chunk = mapped_rows[start:start + WRITE_CHUNK_ROWS]
             r1 = 2 + start
@@ -320,6 +324,8 @@ class NewInfraUpdater:
 
         cleared_rows = max(0, len(old_rows) - len(mapped_rows))
         if cleared_rows > 0:
+            if progress_callback:
+                progress_callback(phase="ni_cleanup", message=f"Membersihkan {cleared_rows:,} baris lama")
             clear_start = 2 + len(mapped_rows)
             clear_end = 1 + len(old_rows)
             self.api.batch(self.target_id, [{
@@ -335,6 +341,8 @@ class NewInfraUpdater:
                 }
             }], idempotent=True)
 
+        if progress_callback:
+            progress_callback(phase="ni_helpers", message="Memastikan rumus bantu Loker New Infra 2026")
         self._ensure_helpers()
         return {
             "source_id": self.source_id,
@@ -384,5 +392,7 @@ class AddOAReset:
         if dry_run:
             return {"dry_run": True, "total": total_cells, "pairs_updated": len(RESET_ADD_OA_PAIRS), "pairs": preview}
 
+        if progress_callback:
+            progress_callback(phase="write_daily", message="Menyalin baseline Add OA Daily ke Daily ganti teroosss")
         self.api.write_many(self.target_id, batch_data, value_input_option="RAW")
         return {"total": total_cells, "pairs_updated": len(RESET_ADD_OA_PAIRS), "pairs": preview}

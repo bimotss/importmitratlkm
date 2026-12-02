@@ -197,3 +197,23 @@ def test_import_mitra_dashboard_uses_warm_orange_no_green():
     assert "#196e50" not in html
     assert "#ea580c" in html
     assert "#141210" in html
+
+
+def test_new_infra_and_reset_oa_emit_granular_progress_phases(tmp_path):
+    cfg = tmp_path / "cod.json"
+    cfg.write_text(json.dumps({"target_spreadsheet_id": "TARGET_COD_ID_12345678"}))
+    s = SimpleNamespace(state_dir=tmp_path, cod_profile=cfg, credentials_file=tmp_path / "tok.json")
+    row2_cells = [{} for _ in range(32)]
+    api = FakeSheetsAPI([LOKER_COLUMNS, ["val_" + h for h in LOKER_COLUMNS]], [["OLD"] * 25, ["OLD2"] * 25], cells_row2=row2_cells)
+
+    ni_events = []
+    NewInfraUpdater(s, "SOURCE_SHEET_ID_1234567890", api=api).run(
+        progress_callback=lambda **kw: ni_events.append(kw)
+    )
+    ni_phases = [ev.get("phase") for ev in ni_events]
+    assert {"ni_backup", "ni_writing", "ni_cleanup", "ni_helpers"}.issubset(set(ni_phases))
+
+    oa_events = []
+    AddOAReset(s, api=api).run(progress_callback=lambda **kw: oa_events.append(kw))
+    oa_phases = [ev.get("phase") for ev in oa_events]
+    assert "write_daily" in oa_phases
