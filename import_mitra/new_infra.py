@@ -229,7 +229,9 @@ class NewInfraUpdater:
         if to_write:
             self.api.write_many(self.target_id, to_write, value_input_option="USER_ENTERED")
 
-    def run(self, dry_run: bool = False) -> dict[str, Any]:
+    def run(self, progress_callback=None, dry_run: bool = False) -> dict[str, Any]:
+        if progress_callback:
+            progress_callback(phase="read_source", message="Membaca spreadsheet Looker New Infra")
         src_meta = self.api.metadata(self.source_id)
         src_title = self._pick_source_sheet(src_meta)
         src_rows = self.api.read(
@@ -356,7 +358,9 @@ class AddOAReset:
         )
         self.target_id = _target_spreadsheet_id(settings)
 
-    def run(self, dry_run: bool = False) -> dict[str, Any]:
+    def run(self, progress_callback=None, dry_run: bool = False) -> dict[str, Any]:
+        if progress_callback:
+            progress_callback(phase="read_daily", message="Membaca nilai closed Add OA Daily")
         src_ranges = [f"{_quote_title(DAILY_SHEET)}!{src}" for src, _, _ in RESET_ADD_OA_PAIRS]
         value_ranges = self.api.read_many(self.target_id, src_ranges, value_render_option="UNFORMATTED_VALUE")
         if len(value_ranges) != len(RESET_ADD_OA_PAIRS):

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from import_mitra.cod_tools_queue import process_cod_tools
-from import_mitra.jobs import BusyError
+from import_mitra.jobs import BusyError, JobRunner
 from import_mitra.new_infra import (
     LOKER_COLUMNS,
     RESET_ADD_OA_PAIRS,
@@ -106,13 +106,15 @@ def test_new_infra_updater_writes_clears_backs_up_and_restores_helpers(tmp_path)
     row2_cells[0] = {"userEnteredValue": {"formulaValue": "=ARRAYFORMULA(1)"}}
 
     api = FakeSheetsAPI([src_headers, src_row1], old_rows, cells_row2=row2_cells)
-    updater = NewInfraUpdater(s, "SOURCE_SHEET_ID_1234567890", api=api)
-
-    dry = updater.run(dry_run=True)
+    dry = JobRunner(s, lambda: NewInfraUpdater(s, "SOURCE_SHEET_ID_1234567890", api=api)).run(
+        dry_run=True, trigger="cli", job_type="update_new_infra"
+    )
     assert dry["total"] == 1
     assert not api.writes
 
-    res = updater.run(dry_run=False)
+    res = JobRunner(s, lambda: NewInfraUpdater(s, "SOURCE_SHEET_ID_1234567890", api=api)).run(
+        dry_run=False, trigger="web", job_type="update_new_infra"
+    )
     assert res["total"] == 1
     assert res["cleared_rows"] == 2
     assert Path(res["backup_file"]).exists()
@@ -136,9 +138,7 @@ def test_reset_add_oa_copies_all_eight_pairs(tmp_path):
     cfg.write_text(json.dumps({"target_spreadsheet_id": "TARGET_COD_ID_12345678"}))
     s = SimpleNamespace(state_dir=tmp_path, cod_profile=cfg, credentials_file=tmp_path / "tok.json")
     api = FakeSheetsAPI([], [])
-    resetter = AddOAReset(s, api=api)
-
-    res = resetter.run()
+    res = JobRunner(s, lambda: AddOAReset(s, api=api)).run(dry_run=False, trigger="cli", job_type="reset_add_oa")
     assert res["pairs_updated"] == len(RESET_ADD_OA_PAIRS)
     assert len(api.write_many_calls) == 1
     payload = api.write_many_calls[0][1]
