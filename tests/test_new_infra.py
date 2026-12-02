@@ -133,6 +133,25 @@ def test_new_infra_updater_writes_clears_backs_up_and_restores_helpers(tmp_path)
     assert api.write_many_calls[0][2] == "USER_ENTERED"
 
 
+def test_new_infra_normalizes_drop_status_final_to_open(tmp_path):
+    cfg = tmp_path / "cod.json"
+    cfg.write_text(json.dumps({"target_spreadsheet_id": "TARGET_COD_ID_12345678"}))
+    s = SimpleNamespace(state_dir=tmp_path, cod_profile=cfg, credentials_file=tmp_path / "tok.json")
+    row_open = ["val_" + h for h in LOKER_COLUMNS]
+    row_open[LOKER_COLUMNS.index("Status Final")] = "OPEN"
+    row_drop = ["drop_" + h for h in LOKER_COLUMNS]
+    row_drop[LOKER_COLUMNS.index("Status Final")] = "DROP"
+    row_drop_lc = ["drop2_" + h for h in LOKER_COLUMNS]
+    row_drop_lc[LOKER_COLUMNS.index("Status Final")] = " drop "
+
+    api = FakeSheetsAPI([LOKER_COLUMNS, row_open, row_drop, row_drop_lc], [], cells_row2=[{} for _ in range(32)])
+    res = NewInfraUpdater(s, "SOURCE_SHEET_ID_1234567890", api=api).run()
+    assert res["total"] == 3
+    sf_idx = LOKER_COLUMNS.index("Status Final")
+    written = api.writes[0][2]
+    assert [r[sf_idx] for r in written] == ["OPEN", "OPEN", "OPEN"]
+
+
 def test_reset_add_oa_copies_all_eight_pairs(tmp_path):
     cfg = tmp_path / "cod.json"
     cfg.write_text(json.dumps({"target_spreadsheet_id": "TARGET_COD_ID_12345678"}))

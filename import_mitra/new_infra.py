@@ -116,6 +116,13 @@ def _cell_empty(val: Any) -> bool:
     return val is None or (isinstance(val, str) and val.strip() == "")
 
 
+def _normalize_status_final(val: Any) -> Any:
+    """Masukkan Status Final DROP ke OPEN agar selaras dengan rekap COD 2026."""
+    if isinstance(val, str) and val.strip().upper() == "DROP":
+        return "OPEN"
+    return val
+
+
 def _map_looker_rows(source_rows: list[list[Any]], target_headers: list[str]) -> tuple[list[list[Any]], list[str]]:
     """Petakan baris sumber berdasarkan nama kolom terhadap Loker New Infra 2026!C1:AA1."""
     if len(source_rows) < 2:
@@ -146,12 +153,15 @@ def _map_looker_rows(source_rows: list[list[Any]], target_headers: list[str]) ->
             f"Struktur kolom sumber tidak cocok dengan {TARGET_SHEET} (hanya {matched} kolom cocok)."
         )
 
+    is_status_final = [_norm_header(hdr) == "status final" for hdr in target_headers]
     mapped: list[list[Any]] = []
     for row in source_rows[1:]:
-        out = [
-            (row[src_i] if src_i is not None and src_i < len(row) and row[src_i] is not None else "")
-            for src_i in mapping
-        ]
+        out = []
+        for t_i, src_i in enumerate(mapping):
+            val = row[src_i] if src_i is not None and src_i < len(row) and row[src_i] is not None else ""
+            if is_status_final[t_i]:
+                val = _normalize_status_final(val)
+            out.append(val)
         if any(not _cell_empty(cell) for cell in out):
             mapped.append(out)
 
