@@ -17,31 +17,13 @@
     },
     {
       "title": "ta",
-      "id": "1N5zLUMhUhTkhSb1zamkztcYqGWkaq8JEziu4gKTZhrU",
+      "id": "19N-Y-ZEsaK3_63UvT81YrKNSITCDGJ-lL_PJtUlbWWg",
       "group": "FO",
-      "sheet": "TIF ORDER",
-      "start": 4,
-      "header_aliases": {
-        "SUBSTATUS": "STATUS VERIFIKASI COD"
-      },
+      "sheet": "Data_diapakan",
+      "start": 2,
       "required_headers": [
         "STATUS VERIFIKASI COD"
-      ],
-      "status_verifikasi_cod_map": {
-        "00.DROP SMILE": "00. DROP",
-        "00.DROP NDE": "00. DROP",
-        "00.PLAN DROP": "00. PLAN DROP",
-        "01.HOLD": "00. HOLD",
-        "02.OGP SURVEY": "03. L0 - Survey",
-        "03.NEED APP DESAIN": "04. L0 - DRM - NY Approve",
-        "04.PERIZINAN": "05. L0 - Perizinan",
-        "05.MATDEL": "07. L0 - Material Delivery",
-        "07.INSTALASI": "08. L0 - Progress Instalasi",
-        "08.RFS": "10. L0 - Ready",
-        "09.CT": "10. L0 - Ready CT",
-        "10.UT": "10. L0 - Ready UT",
-        "11.BAST": "14. Done BAST"
-      }
+      ]
     },
     {
       "title": "data_ADYAWINSA",

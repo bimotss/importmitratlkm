@@ -249,11 +249,14 @@ def test_radio_cod_clears_ineligible_and_error_aging():
 
 
 def test_ta_status_standardization_preserves_existing_aging_history(tmp_path):
-    import copy
-
     config = load_config(ROOT / "config/mitra.json")
-    source = copy.deepcopy(next(s for s in config["sources"] if s["title"] == "ta"))
-    source["start"] = 2
+    source = {
+        "title": "ta",
+        "group": "FO",
+        "start": 2,
+        "header_aliases": {"SUBSTATUS": "STATUS VERIFIKASI COD"},
+        "status_verifikasi_cod_map": {"08.RFS": "10. L0 - Ready", "09.CT": "10. L0 - Ready CT"},
+    }
     state_path = tmp_path / "aging.json"
     state_path.write_text(json.dumps({
         "fo": {

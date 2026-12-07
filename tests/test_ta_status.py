@@ -10,11 +10,70 @@ from import_mitra.settings import load_config
 
 ROOT = Path(__file__).parents[1]
 
+LEGACY_TA_SOURCE = {
+    'title': 'ta',
+    'group': 'FO',
+    'sheet': 'TIF ORDER',
+    'start': 2,
+    'header_aliases': {'SUBSTATUS': 'STATUS VERIFIKASI COD'},
+    'required_headers': ['STATUS VERIFIKASI COD'],
+    'status_verifikasi_cod_map': {
+        '00.DROP SMILE': '00. DROP',
+        '00.DROP NDE': '00. DROP',
+        '00.PLAN DROP': '00. PLAN DROP',
+        '01.HOLD': '00. HOLD',
+        '02.OGP SURVEY': '03. L0 - Survey',
+        '03.NEED APP DESAIN': '04. L0 - DRM - NY Approve',
+        '04.PERIZINAN': '05. L0 - Perizinan',
+        '05.MATDEL': '07. L0 - Material Delivery',
+        '07.INSTALASI': '08. L0 - Progress Instalasi',
+        '08.RFS': '10. L0 - Ready',
+        '09.CT': '10. L0 - Ready CT',
+        '10.UT': '10. L0 - Ready UT',
+        '11.BAST': '14. Done BAST',
+    },
+}
+
+
+def test_ta_config_points_to_data_diapakan_and_parses_standard_schema():
+    config = load_config(ROOT / 'config/mitra.json')
+    source = next(s for s in config['sources'] if s['title'] == 'ta')
+    assert source['id'] == '19N-Y-ZEsaK3_63UvT81YrKNSITCDGJ-lL_PJtUlbWWg'
+    assert source['sheet'] == 'Data_diapakan'
+    assert source['start'] == 2
+    assert source['required_headers'] == ['STATUS VERIFIKASI COD']
+
+    headers = config['partner_fo_headers'] + ['GM TERRITORY', 'WITEL LAMA (61)']
+    row = [''] * len(headers)
+    row[headers.index('NO')] = 1
+    row[headers.index('SITE ID')] = 'NAD221'
+    row[headers.index('SP')] = 'TIF - SP#31'
+    row[headers.index('REGIONAL TIF')] = 'SUMBAGUT'
+    row[headers.index('WITEL')] = 'Aceh'
+    row[headers.index('STATUS VERIFIKASI COD')] = '14. Done BAST'
+    row[headers.index('Tanggal Inhand')] = '26/02/2026'
+    row[headers.index('Real Start Progress')] = '07/12/2026'
+    row[headers.index('GM TERRITORY')] = 'GM AREA MEDAN'
+    row[headers.index('WITEL LAMA (61)')] = 'ACEH'
+
+    data = parse_source([headers, row], source, config['aliases'])
+    assert project(data, ['STATUS VERIFIKASI COD', 'FLAGGING FO/RADIO', 'REGIONAL TIF', 'WITEL'], config['aliases']) == [
+        ['14. Done BAST', '14. Done BAST', 'SUMBAGUT', 'Aceh']
+    ]
+    profile = json.loads((ROOT / 'config/cod2026.json').read_text())
+    records, _ = project_records([data], profile['groups']['fo'], config['aliases'], 'FO')
+    idx_status = profile['groups']['fo']['managed_columns'].index(22)
+    idx_gm = profile['groups']['fo']['managed_columns'].index(6)
+    idx_w61 = profile['groups']['fo']['managed_columns'].index(8)
+    assert records[0]['values'][idx_status] == '14. Done BAST'
+    assert records[0]['values'][idx_gm] == 'GM AREA MEDAN'
+    assert records[0]['values'][idx_w61] == 'ACEH'
+
+
 @pytest.mark.parametrize('rekap', [False, True])
 def test_ta_substatus_reaches_rekap_cod_and_flagging(rekap):
     config = load_config(ROOT / 'config/mitra.json')
-    source = copy.deepcopy(next(s for s in config['sources'] if s['title'] == 'ta'))
-    source['start'] = 2
+    source = copy.deepcopy(LEGACY_TA_SOURCE)
     headers = ['SITE ID', 'SP', 'STATUS', 'SUBSTATUS', 'KETERANGAN UPDATE']
     rows = [['LBP124', 'SP7', '09. Finish Install', '08.RFS', 'remark'],
             ['EMPTY', 'SP8', '01. Survey', '', 'no status yet']]
@@ -55,8 +114,7 @@ def test_ta_substatus_reaches_rekap_cod_and_flagging(rekap):
 ])
 def test_ta_status_map_covers_all_ta_labels_and_keeps_errors_and_new_labels(raw_substatus, expected):
     config = load_config(ROOT / 'config/mitra.json')
-    source = copy.deepcopy(next(s for s in config['sources'] if s['title'] == 'ta'))
-    source['start'] = 2
+    source = copy.deepcopy(LEGACY_TA_SOURCE)
     data = parse_source([['SITE ID', 'SP', 'SUBSTATUS'], ['S1', 'SP1', raw_substatus]], source, config['aliases'])
     assert project(data, ['STATUS VERIFIKASI COD', 'FLAGGING FO/RADIO'], config['aliases']) == [[expected, expected]]
     profile = json.loads((ROOT / 'config/cod2026.json').read_text())
